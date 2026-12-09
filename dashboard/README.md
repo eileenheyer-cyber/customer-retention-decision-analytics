@@ -1,20 +1,16 @@
 # Dashboard
 
-**Status: Planned / In Progress.** No dashboard has been built yet.
+**Status: Planned.** No dashboard has been built yet.
+
+The decision dashboard will be a **Streamlit** app. It reuses the project's Python scoring and profit logic, so visitors can change assumptions (incentive cost, customer value) and immediately see the targeting decision and expected profit update. The plan is to deploy it on Streamlit Community Cloud and link it from the main README.
 
 ## What Belongs Here
 
-- Power BI (`.pbix`) files for the decision-support dashboard.
-- Supporting assets used by the dashboard (e.g., exported summary tables, icons, or static images), once created.
-- Brief documentation of the dashboard's intended views and how they map to the project's decision framework (e.g., a targeting-recommendation view, an experiment-results view).
+- The Streamlit app code (e.g., `app.py` and any page modules).
+- A small, customer-level results file the app reads (scores, uplift, value estimates). The deployed app cannot reach the local PostgreSQL database, so it works from an export, never from raw logs.
+- Brief documentation of the app's views and how they map to the decision framework (e.g., targeting recommendation, experiment results, sensitivity analysis).
 
 ## What Should Not Be Stored Here
 
-- Power BI temporary/lock files (e.g., `~$*.pbix`, `.pbix.bak`) — these are excluded via `.gitignore`.
-- Large raw data extracts feeding the dashboard — these belong in `data/` or should be connected to live from PostgreSQL rather than duplicated here.
-- Credentials or data source connection strings.
-
-## Naming Conventions
-
-- Use a clear, versioned file name, e.g., `retention_decision_dashboard_v1.pbix`.
-- Keep one primary dashboard file per major iteration rather than accumulating many similarly named copies.
+- Raw or large intermediate data. That belongs in `data/` and is not committed.
+- Credentials or database connection strings. Use Streamlit secrets or environment variables.

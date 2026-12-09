@@ -71,7 +71,7 @@ Out of scope: production deployment, real-time scoring infrastructure, integrati
 - A statistical analysis report of the simulated experiment.
 - An uplift model with segment-level response estimates.
 - A profit-optimized targeting list and sensitivity analysis.
-- A decision dashboard (Power BI or Streamlit, to be decided).
+- An interactive Streamlit decision dashboard.
 - A final report with business recommendations.
 
 ---

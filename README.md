@@ -117,7 +117,7 @@ customer-retention-decision-analytics/
 ├── eda/                          # Exploratory data analysis notebooks
 ├── notebooks/                    # Analysis notebooks (churn, experiment, uplift, profit)
 ├── models/                       # Trained model artifacts and evaluation outputs
-├── dashboard/                    # Decision dashboard (Power BI or Streamlit)
+├── dashboard/                    # Streamlit decision dashboard
 ├── reports/                      # Final written reports and summaries
 └── .gitignore
 ```
@@ -138,7 +138,7 @@ Each folder contains its own `README.md` describing its intended contents and co
 - **Scikit-learn / XGBoost** — random forest and gradient-boosted tree models, compared against a logistic regression baseline
 - **MLflow** — experiment tracking for model training runs
 - **SHAP** — model interpretability, if time allows
-- **Power BI or Streamlit** — decision dashboard (tool to be decided)
+- **Streamlit** — interactive decision dashboard
 - **Git and GitHub** — version control and project documentation
 
 ---
@@ -150,7 +150,7 @@ Each folder contains its own `README.md` describing its intended contents and co
 - A simulated randomized experiment with a complete analysis write-up.
 - An uplift model identifying customer response segments.
 - A profit-optimized targeting recommendation, with sensitivity analysis.
-- A decision dashboard (Power BI or Streamlit) summarizing the targeting decision for a business audience.
+- An interactive Streamlit dashboard summarizing the targeting decision for a business audience.
 - A final report translating analytical findings into business recommendations.
 
 ---

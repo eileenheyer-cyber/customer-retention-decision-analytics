@@ -22,7 +22,7 @@
 
 - Extended hyperparameter tuning, SHAP explanations
 - Advanced uplift methods
-- Decision dashboard (Phase 9): Power BI or Streamlit, to be decided. Static charts in the README cover the must-have.
+- Decision dashboard (Phase 9): Streamlit app, deployed on Streamlit Community Cloud. Static charts in the README cover the must-have.
 - Blog post and LinkedIn post
 
 **Time box.** About 140–180 hours including a 20% buffer, at roughly 35 hours a week. Start date: 2026-12-10.
@@ -105,8 +105,10 @@ If a checkpoint slips, cut nice-to-haves first and move the dates; the must-have
 ## Phase 9: Dashboard
 
 - [ ] Design dashboard layout and key views
-- [ ] Choose dashboard tool (Power BI or Streamlit)
-- [ ] Build targeting decision dashboard
+- [x] Choose dashboard tool: Streamlit
+- [ ] Export customer-level results file for the app
+- [ ] Build Streamlit targeting decision app with what-if inputs (cost, value)
+- [ ] Deploy to Streamlit Community Cloud and link from README
 - [ ] Review dashboard for business clarity and usability
 
 ## Phase 10: Documentation and Final Review

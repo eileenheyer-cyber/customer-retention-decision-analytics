@@ -75,3 +75,7 @@ models/*.onnx
 .DS_Store
 Thumbs.db
 Desktop.ini
+# MLflow local tracking data
+mlruns/
+mlartifacts/
+mlflow.db
