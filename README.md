@@ -107,6 +107,7 @@ customer-retention-decision-analytics/
 │   ├── methodology.md            # Planned analytical and statistical methods
 │   ├── data_dictionary.md        # Table and field definitions
 │   ├── simulation_assumptions.md # Assumptions for the simulated retention offer
+│   ├── decision_log.md           # Key analytical decisions and their trade-offs
 │   └── roadmap.md                # Phased task checklist and progress tracking
 ├── data/                         # Data documentation and setup guide (data files not committed)
 │   ├── raw/                      # Downloaded KKBox CSVs
