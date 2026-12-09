@@ -4,6 +4,41 @@
 
 ---
 
+## Scope and Timeline
+
+**Definition of done.** The project counts as complete when all must-haves exist. Nice-to-haves are added only after that.
+
+**Must-have**
+
+1. Cleaned data and leakage-safe customer features (Phase 3)
+2. EDA with documented key findings (Phase 4)
+3. Churn models: logistic regression (baseline), random forest and XGBoost, tracked in MLflow and evaluated with calibration and an out-of-time check (Phase 5)
+4. Simulated A/B test and its analysis (Phases 2 and 6)
+5. Two-model uplift approach validated with a Qini curve (Phase 7)
+6. Profit-based targeting rule compared against "target all high-risk customers", with sensitivity analysis (Phase 8)
+7. README with headline result, final report and limitations (Phase 10)
+
+**Nice-to-have**
+
+- Extended hyperparameter tuning, SHAP explanations
+- Advanced uplift methods
+- Decision dashboard (Phase 9): Power BI or Streamlit, to be decided. Static charts in the README cover the must-have.
+- Blog post and LinkedIn post
+
+**Time box.** About 140–180 hours including a 20% buffer, at roughly 35 hours a week. Start date: 2026-12-10.
+
+| Checkpoint | Must-haves done |
+|---|---|
+| 2026-12-16 | 1–2: data ready, EDA finished |
+| 2026-12-23 | 3: churn model |
+| 2027-01-03 | 4–5: experiment and uplift |
+| 2027-01-10 | 6–7: profit rule, README, report |
+| **2027-01-17** | **Buffer week. Target completion date.** |
+
+If a checkpoint slips, cut nice-to-haves first and move the dates; the must-have list stays the same.
+
+---
+
 ## Phase 1: Project Definition
 
 - [x] Define the central business question
@@ -40,7 +75,8 @@
 - [ ] Engineer customer-level features (leakage-checked)
 - [ ] Build train/validation/test splits
 - [ ] Train baseline logistic regression model
-- [ ] Train and compare tree-based model(s), if justified
+- [ ] Set up MLflow experiment tracking (parameters, metrics, artifacts)
+- [ ] Train and compare random forest and XGBoost models
 - [ ] Evaluate models using ROC-AUC, PR-AUC, recall, precision, F1, log loss, and calibration
 - [ ] Select and document final churn model
 
@@ -69,7 +105,7 @@
 ## Phase 9: Dashboard
 
 - [ ] Design dashboard layout and key views
-- [ ] Build Power BI data model
+- [ ] Choose dashboard tool (Power BI or Streamlit)
 - [ ] Build targeting decision dashboard
 - [ ] Review dashboard for business clarity and usability
 

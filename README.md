@@ -117,7 +117,7 @@ customer-retention-decision-analytics/
 ├── eda/                          # Exploratory data analysis notebooks
 ├── notebooks/                    # Analysis notebooks (churn, experiment, uplift, profit)
 ├── models/                       # Trained model artifacts and evaluation outputs
-├── dashboard/                    # Power BI dashboard files and assets
+├── dashboard/                    # Decision dashboard (Power BI or Streamlit)
 ├── reports/                      # Final written reports and summaries
 └── .gitignore
 ```
@@ -135,9 +135,10 @@ Each folder contains its own `README.md` describing its intended contents and co
 - **Matplotlib** — visualization
 - **Scikit-learn** — baseline modeling and evaluation
 - **SciPy / statsmodels** — statistical testing and inference
-- **XGBoost** — gradient-boosted tree model, if justified by baseline results
-- **SHAP** — model interpretability, if justified by the modeling approach chosen
-- **Power BI** — decision dashboard
+- **Scikit-learn / XGBoost** — random forest and gradient-boosted tree models, compared against a logistic regression baseline
+- **MLflow** — experiment tracking for model training runs
+- **SHAP** — model interpretability, if time allows
+- **Power BI or Streamlit** — decision dashboard (tool to be decided)
 - **Git and GitHub** — version control and project documentation
 
 ---
@@ -149,7 +150,7 @@ Each folder contains its own `README.md` describing its intended contents and co
 - A simulated randomized experiment with a complete analysis write-up.
 - An uplift model identifying customer response segments.
 - A profit-optimized targeting recommendation, with sensitivity analysis.
-- A Power BI dashboard summarizing the targeting decision for a business audience.
+- A decision dashboard (Power BI or Streamlit) summarizing the targeting decision for a business audience.
 - A final report translating analytical findings into business recommendations.
 
 ---
@@ -182,12 +183,12 @@ See [docs/roadmap.md](docs/roadmap.md) for the detailed phase-by-phase breakdown
 
 ---
 
-## Author Learning Goals
+## What This Project Demonstrates
 
-This project is being built as a portfolio piece to demonstrate applied, decision-oriented data science skills, specifically:
-
-- Moving beyond predictive modeling toward causal and economic reasoning.
-- Designing and analyzing randomized experiments correctly.
-- Understanding and applying uplift modeling as distinct from standard classification.
-- Translating statistical results into a business-usable targeting policy.
-- Communicating technical analysis clearly to a non-technical, business-facing audience.
+- **Decision-first framing.** The work starts from a business decision (who gets the offer) and ties back to it, rather than stopping at a prediction.
+- **Causal and economic reasoning.** Churn risk, treatment effect, customer value and incentive cost are kept separate, then combined into a profit-based targeting rule.
+- **Rigorous evaluation.** Time-based observation and outcome windows prevent leakage. An out-of-time check validates the model on a later month. Results come with confidence intervals, calibration and sensitivity analysis.
+- **Documented judgment.** Key choices and their trade-offs are recorded in a decision log.
+- **Scale-appropriate engineering.** About 400 million log rows are aggregated in PostgreSQL. Python works only on the aggregated, customer-level data.
+- **Reproducibility and reuse.** Versioned SQL, reusable Python helpers and a consistent notebook structure.
+- **Honest communication.** What is real and what is simulated is stated plainly, along with what the results can and cannot support.

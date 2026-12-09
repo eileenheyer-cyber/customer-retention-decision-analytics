@@ -67,11 +67,11 @@ Out of scope: production deployment, real-time scoring infrastructure, integrati
 
 - Written documentation of business problem, experiment design, and methodology (this repository's `docs/` folder).
 - Cleaned, feature-engineered customer-level dataset built from the KKBox data.
-- A trained and evaluated baseline churn model.
+- Churn models (logistic regression baseline, random forest, XGBoost) trained, tracked in MLflow and compared.
 - A statistical analysis report of the simulated experiment.
 - An uplift model with segment-level response estimates.
 - A profit-optimized targeting list and sensitivity analysis.
-- A Power BI dashboard.
+- A decision dashboard (Power BI or Streamlit, to be decided).
 - A final report with business recommendations.
 
 ---

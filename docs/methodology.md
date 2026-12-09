@@ -57,7 +57,11 @@ A logistic regression model is planned as the interpretable baseline. It provide
 
 ## Tree-Based Models
 
-If the baseline logistic regression underperforms or fails to capture non-linear relationships, tree-based models (e.g., **XGBoost**) will be evaluated. The decision to use a more complex model will be justified by measurable improvement over the baseline, not adopted by default.
+Two tree-based models will be trained alongside the baseline: a **random forest** and **XGBoost**. They can capture non-linear relationships and interactions that logistic regression misses. All three models will be compared on the same splits and metrics. The final model will be chosen on measurable improvement over the baseline, including calibration and out-of-time performance, not on complexity. If XGBoost does not clearly beat the baseline, the simpler model is kept.
+
+## Experiment Tracking
+
+All training runs will be logged with **MLflow**: parameters, metrics, feature set version, and model artifacts. This makes model comparisons reproducible and keeps a record of every configuration that was tried, not only the final one.
 
 ---
 
