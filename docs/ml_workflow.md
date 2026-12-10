@@ -17,7 +17,7 @@ Every step is carried out in a notebook that follows the notebook template (**pu
 | 8 | Decision layer | Which action does the model's output trigger, and is it profitable? |
 | 9 | Communication | What is the result, how sure are we, and what are the limitations? |
 
-This document currently specifies Step 1 in full. The other steps get the same level of detail as the project reaches them.
+This document currently specifies Steps 1 and 2 in full. The other steps get the same level of detail as the project reaches them.
 
 ---
 
@@ -116,3 +116,73 @@ pd.read_sql(grain_sql, engine)
 ```
 
 Table and column names cannot be passed as query parameters, so they are filled in by hand. Building them into SQL from user input with string formatting would open the door to SQL injection.
+
+---
+
+## Step 2: Data quality
+
+**Goal.** Find out whether the values can be trusted, measure every problem, and decide how each one is treated. The step ends with an issue log in which every problem has a size, a treatment and, where needed, a decision log entry.
+
+**Why it matters for ML.** A model learns from whatever the data says, including its errors. Placeholder values turn into fake signal (an age of 0 becomes a "young customer"), duplicate rows give some customers more weight, and missing values that depend on the outcome can leak it. These problems rarely cause errors; they quietly change what the model learns.
+
+**Not part of this step.** Structure (tables, grain, coverage, table roles) was settled in Step 1. Understanding behaviour and relationships with the label belongs to the later EDA and feature steps. Data quality only asks: is this value correct, and what do we do if it is not?
+
+### Checklist
+
+Measure each problem on the **labelled population**, not only on the whole table: a problem that affects 5% of all rows may affect 0% or 30% of the users the model is trained on.
+
+**1. Missing values**
+- [ ] Missing rate per column, overall and per label set.
+- [ ] Hidden missing values: placeholders that look like real values (`0`, `-1`, `'unknown'`, an empty string, a default category or date).
+- [ ] Is missingness linked to the label? Compare the label rate of rows with and without the value. A strong link means missingness is information (keep it as a flag) or a sign of leakage (investigate before using).
+
+**2. Validity: impossible and implausible values**
+- [ ] Ranges: values outside what is possible (negative amounts, ages of 0 or 200).
+- [ ] Domains: codes outside the documented set of categories.
+- [ ] Logical consistency across columns: an end date before its start date, an amount paid above the list price, a flag that contradicts another column.
+- [ ] Dates: invalid or far-future dates, and dates outside the period the table should cover.
+
+**3. Duplicates**
+- [ ] Exact duplicate rows (identical in every column): usually a loading or extraction error.
+- [ ] Repeated keys found in the Step 1 grain check: look at examples and decide whether they are separate real events, corrections or copies.
+- [ ] Define the rule for each case (keep all, keep the latest, aggregate) and the tie-breaker when two rows compete.
+
+**4. Consistency across tables and releases**
+- [ ] The same entity or event with different values in two tables or releases.
+- [ ] Orphan keys: rows whose key does not exist in the table they should join to.
+
+**5. Outliers**
+- [ ] Extreme values per numeric column (percentiles, maximum).
+- [ ] Decide per case whether an outlier is an error (fix or set missing) or a real but rare value (keep, cap or transform later). Never delete them silently.
+
+**6. Consistency over time**
+- [ ] Sudden drops, spikes or gaps in volume per month (Step 1, T5) that point to collection or extraction problems rather than real behaviour.
+- [ ] Changes in how a column is filled over time (a new code, a field that is only filled from a certain date).
+
+**7. Label quality**
+- [ ] Can the label definition be reproduced from the raw data, at least on a sample?
+- [ ] Labelled entities with no history in the feature tables, and why.
+
+**8. Treatment decision for every issue**
+- [ ] For each issue choose one: fix in the `stg` layer, set to missing and flag, exclude rows, or accept and state it as a limitation.
+- [ ] Apply every rule in the same way to training and test data, and make sure it would also work at scoring time.
+- [ ] Thresholds learned from data (for example a cap at the 99th percentile) are computed on the training set only, then applied to the test set. Computing them on all data leaks information from the test period.
+
+### Outputs
+
+- [ ] The data quality notebook, run top to bottom with outputs saved, with a **Finding** under every result.
+- [ ] An **issue log** in the notebook: issue, table and column, rows affected, share of labelled users affected, treatment, decision reference.
+- [ ] Cleaning rules implemented in the `stg` SQL, not in notebook code, so every later step uses the same cleaned data.
+- [ ] A decision log entry for every treatment that drops data, invents values or has a trade-off.
+- [ ] Data dictionary updated with placeholder meanings, valid ranges and known issues per column.
+
+### Done when
+
+Every known issue has a measured size, a treatment and, where it matters, a decision reference, and nothing has been removed or changed without being recorded. Someone reading the issue log can tell exactly how the cleaned data differs from the raw data and why.
+
+### Practical notes
+
+- **Measure first, then decide.** A treatment chosen before the size is known is a guess. Check the share of labelled users affected and their label rate before choosing.
+- **Prefer flags over deletion.** Setting a value to missing and adding a flag keeps the row scoreable and lets the model use the information. Delete only clear errors, such as exact duplicate rows.
+- **Clean in SQL, explore in notebooks.** Notebooks show the evidence; the `stg` layer applies the rules. A rule that lives only in a notebook will be forgotten in the next step.
+- **Large tables.** Check quality on the aggregated `stg` tables or on a user subset where possible (as in the Step 1 grain check), and record full-table results once.
