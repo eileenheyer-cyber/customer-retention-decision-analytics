@@ -113,3 +113,82 @@ These users have a subscription expiring in the label month, so they must have r
 **Limitations.** Because `members` is a later snapshot, the profile fields (`city`, `bd`, `gender`, `registered_via`) may show the state after the cutoff rather than at prediction time. This cannot be corrected with the available data and is reported as a limitation of all profile-based features.
 
 **Consequences.** The feature SQL computes `tenure_days` with a `CASE` expression on the set's cutoff and adds the `reg_after_cutoff` flag. Missing tenure (late registration or no profile) is handled in modeling: tree-based models can use missing values directly, and logistic regression needs imputation plus a missing indicator. Evidence: `eda/01_data_overview.ipynb`, section 4.
+
+---
+
+## D-004: Missing plan details and placeholder dates in `transactions`
+
+**Date:** 2026-12-11 · **Status:** Accepted (to be reviewed after Check 5, see Consequences)
+
+**Context.** The data quality check of `raw.transactions` (21,547,746 rows, no NULLs) found zero values that are patterns, not random errors:
+
+| Pattern | Rows | Labelled users affected (train / test) | Churn affected vs unaffected (train) | (test) |
+|---|---|---|---|---|
+| `payment_plan_days = 0` | 870,124 (4.04%) | 31.0% / 30.5% | 4.03% vs 7.45% | 6.79% vs 9.96% |
+| `plan_list_price = 0` but the customer paid | 857,268 (3.98%) | 30.9% / 30.3% | 4.03% vs 7.45% | 6.79% vs 9.96% |
+| Paid 0 with a real list price (free month) | 555,600 (2.58%) | 4.6% / 4.6% | 7.00% vs 6.36% | 11.02% vs 8.90% |
+| `membership_expire_date` before 2000 | 1,778 (0.01%) | 153 / 282 users | 22.22% vs 6.39% | 55.67% vs 8.98% |
+
+Every 0-day row also has `plan_list_price = 0`, and the first two patterns mark almost the same users with identical churn rates. Almost every 0-day transaction is therefore a real payment whose plan length and list price were not recorded, not a cancellation. The 857,268 list-price-0 payments also explain almost all 857,422 rows that seem to pay above the list price; only 154 rows are real overpayments.
+
+**Options considered.**
+
+- *A: keep the zeros as values.* Simple, but a 0-day plan and a list price of 0 are not real. A discount feature (list price minus amount paid) would show a fake negative discount of about −149 NTD for 4% of rows.
+- *B: drop the rows or the users.* Affects 31% of labelled users, who churn about 45% less than the rest: dropping them would remove a large, informative group and bias the sample.
+- *C: set to missing and flag.* Plan length and list price become missing where they were not recorded, and a flag keeps the pattern available to the model.
+
+**Decision.** Option C, applied the same way to both label sets:
+
+- Where `payment_plan_days = 0`, or `plan_list_price = 0` with `actual_amount_paid > 0`: `payment_plan_days` and `plan_list_price` are set to missing, and `plan_details_missing` = 1.
+- Discount features are computed only where the list price is known.
+- `membership_expire_date` before 2000 is set to missing, and `expire_date_placeholder` = 1.
+- Free months (paid 0 with a real list price) and the 154 overpayments are kept as they are.
+
+**Why.** It invents no values, keeps every customer scoreable, and stops the zeros from producing fake plan and discount signal. The flags keep the information: missing plan details are strongly linked to lower churn, consistently in both months.
+
+**Limitations.**
+
+- Why the plan details are missing is not documented. *Hypothesis:* one payment channel or billing system does not record them; to be checked with `payment_method_id`. If the flag mainly stands for a payment channel, it is a proxy for that channel rather than a data error.
+- The users with placeholder expiry dates churn far more than average (22.22% and 55.67%, groups of 153 and 282, 95% CI about ±6 percentage points). Because the label is built from expiry dates, their labels may be affected; this is followed up in the label alignment check.
+
+**Consequences.** The `stg` SQL applies these rules and adds both flags. The rule is reviewed after Check 5 (expiry before transaction date and `is_cancel`), which may refine how 0-day rows relate to cancellations. Evidence: `eda/02_data_quality.ipynb`, Check 2.
+
+---
+
+## D-005: Order of same-day transactions
+
+**Date:** 2026-12-11 · **Status:** Accepted (to be confirmed by the label alignment check)
+
+**Context.** `raw.transactions` has 256,003 user-days with more than one row. Features such as the last expiry date, days until expiry and the last plan depend on which row counts as a user's last one. The data quality check found that the order almost always matters:
+
+| Same-day group | User-days | Different plans | Expiry dates differ |
+|---|---|---|---|
+| Payment + cancellation | 176,160 | 79.3% | 92.3% |
+| Payments only | 79,109 | 27.3% | 99.9% |
+| Cancellations only | 734 | 13.8% | 52.5% |
+
+A user's last expiry must be the expiry of their latest transaction, not the maximum expiry date, because a cancellation moves the date earlier (Check 5).
+
+The organisers' label code (`data/raw/WSDMChurnLabeller.scala`, lines 101–133) defines an order for same-day rows:
+
+1. Earlier transaction date first.
+2. Same day, different plan: rows are ordered by a text "plan signature" (`plan_list_price`, `payment_plan_days` and `payment_method_id` joined as text), largest first.
+3. Same plan, payment and cancellation: payment first, cancellation last.
+4. Same plan, two cancellations: the earliest expiry ends up last.
+5. Same plan, two payments: the latest expiry ends up last.
+
+Rule 2 has no business meaning, but it decides most payment-plus-cancellation days, because 79.3% of them involve different plans.
+
+**Options considered.**
+
+- *A: a business-logic order* (for example: payment before cancellation regardless of plan). Easier to explain, but for about 140,000 user-days it can pick a different last row than the one the label was built from.
+- *B: the organisers' order, exactly.* Includes the technical plan-signature rule, but features and label agree on which row is a user's last.
+- *C: aggregate same-day rows into one* (for example the earliest expiry of the day). Loses the payment-versus-cancellation information and still differs from the label.
+
+**Decision.** Option B. Every "last transaction" feature ranks a user's rows in the organisers' order and takes the last one. In SQL: `transaction_date` descending, then the plan signature ascending (text comparison with `COLLATE "C"`, matching Java's string comparison for digits), then `is_cancel` descending, then for cancellations the expiry ascending and for payments the expiry descending. Exact duplicates are removed first (Check 3).
+
+**Why.** The goal is not the most intuitive order but the same order as the label. A feature that disagrees with the label about a user's last expiry would introduce noise exactly where churn is decided.
+
+**Limitations.** The plan-signature rule cannot be explained in business terms; it is documented as a technical convention inherited from the label code. Its exact equivalence depends on how the organisers' input file stored the values (as text, read from CSV); the label alignment check measures whether the reproduction matches.
+
+**Consequences.** The `stg` or feature SQL implements the order once (a reusable SQL template, since several features need it). The label alignment check (Check 7) tests the rule by rebuilding the labels from the raw data. Evidence: `eda/02_data_quality.ipynb`, Check 6.
