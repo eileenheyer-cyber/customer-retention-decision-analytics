@@ -179,7 +179,7 @@ Missing values in this data are **not missing at random**:
 ### 7.2 Outlier review
 
 - [x] Numeric distributions inspected (percentiles and extremes).
-- [x] Extreme values reviewed against domain logic. The minimum `total_secs`, −9,223,372,036,854,596, is almost exactly −2⁶³: a system overflow value, not a measurement.
+- [x] Extreme values reviewed against domain logic. The minimum `total_secs`, −9,223,372,036,854,596, is −2⁶³ (the smallest 64-bit integer) divided by 1,000: a system value, probably an overflow in milliseconds converted to seconds, not a measurement.
 - [x] Encoding errors identified: placeholders (`bd = 0`, expiry `1970-01-01`), overflow values, missing list prices stored as `0`.
 - [x] Valid rare observations kept: up to 8,725 plays a day (p99.9: 357) is extreme but not impossible, so it is capped in feature engineering with a threshold learned on training data, not deleted.
 
@@ -314,7 +314,7 @@ A single overall score would hide the most important result: the rare invalid va
 | DQ-008 | Free months (paid 0, real list price) | `transactions.actual_amount_paid` | Low | 4.6% of users; churn 7.00% vs 6.36% | Keep; candidate feature | — | Decided |
 | DQ-009 | Placeholder expiry dates (before 2000) | `transactions.membership_expire_date` | Medium | 153 / 282 users; churn 22.22% / 55.67% | → NULL, flag `expire_date_placeholder` (D-004) | `stg` | Decided |
 | DQ-010 | Exact duplicate rows | `transactions` | Low | 3,339 rows (0.015%) | Keep one per set | `stg` | Decided |
-| DQ-011 | Negative listening time (min −2⁶³) | `user_logs.total_secs` | Low | 0.015% of rows (sample) | → NULL, keep row | `stg` | Decided |
+| DQ-011 | Negative listening time (min −2⁶³ / 1,000) | `user_logs.total_secs` | Low | 0.015% of rows (sample) | → NULL, keep row | `stg` | Decided |
 | DQ-012 | Listening time above 24 hours | `user_logs.total_secs` | Low | 0.033% of rows (sample) | → NULL, keep row | `stg` | Decided |
 | DQ-013 | Extreme play counts | `user_logs.num_*` | Low | Max 8,725 a day | Cap with training threshold | features | Decided |
 | DQ-014 | Expiry before transaction date = cancellations | `transactions` | High | 151,882 rows; wrong last-expiry features if misread | Last expiry = expiry of latest transaction | features | Decided |
