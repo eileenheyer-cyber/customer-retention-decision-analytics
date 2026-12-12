@@ -3,9 +3,9 @@
 
 **Project:** Customer Retention Decision Analytics (KKBox Churn Prediction Challenge, WSDM Cup 2018)
 **Report version:** 0.9
-**Author:** Eileen Zhang
-**Date:** 2026-12-11
-**Status:** Draft (label reconstruction, Check 7 step 2, still open)
+**Author:** Yuanyuan Zhang
+**Date:** 2026-12-12
+**Status:** Profiling complete; cleaning rules still to be implemented in `stg`
 **Data snapshot:** Kaggle competition files, loaded into PostgreSQL (`kkbox_retention`, schema `raw`) on 2026-10-13
 
 ---
@@ -14,7 +14,7 @@
 
 This report assesses whether the KKBox data can support a churn model and the retention decision built on it. It covers structure, completeness, uniqueness, validity, consistency, referential integrity, temporal integrity and leakage, and the integrity of the churn label itself.
 
-**The data can be used, but not at face value.** No key or date is missing and every table has its expected grain. Most suspicious values turned out to be hidden missing values or real business events rather than errors, and each has a treatment. The main open risk is the label: the training labels cannot be fully reproduced from the organisers' own recipe.
+**The data can be used, but not at face value.** No key or date is missing and every table has its expected grain. Most suspicious values turned out to be hidden missing values or real business events rather than errors, and each has a treatment. The main risk was the label: 11% of training users do not fit the organisers' own selection rule. These users are now explained and left out of the model (D-006). Among the remaining users, the two label files treat early renewals differently; the effect is measured with a sensitivity check (D-007).
 
 ### Overall Assessment
 
@@ -26,15 +26,16 @@ This report assesses whether the KKBox data can support a churn model and the re
 | Consistency | Warning | Same-day transactions need a fixed order (94.5% of 256,003 groups are order-sensitive). `transactions_v2` holds pre-cutoff payments missing from `transactions`. |
 | Referential integrity | Warning | 11.7% (training) and 11.3% (test) of labelled users have no member profile; 99.7–99.8% have payment history before their cutoff. |
 | Temporal integrity | Pass | Feature tables end exactly at the feature cutoff; outcome-month data is excluded from features. `members` is a later snapshot (stated limitation). |
-| ML readiness | Warning | The test labels are reproducible (97.6%), the training labels only partly (88.8%); the unexplained training users churn twice as often. |
+| ML readiness | Warning | The organisers' rule for selecting users reproduces 97.6% of the test cohort and 88.8% of the training cohort. The model uses only the users who fit the rule (D-006). The churn label agrees with the published rule for 98.3% (training) and 95.2% (test) of them, but many labelled churners had paid in time (D-007). |
 
 **Key findings**
 
-1. **The training labels follow a partly unknown rule** (`train`). The published labelling recipe rebuilds 97.6% of the March (test) cohort but only 88.8% of the February (training) cohort. The 111,454 unexplained training users churn at 11.48% vs 5.75%, so training and test labels may follow slightly different definitions.
-2. **Missing values are informative, not random** (`members`, `transactions`). Empty profiles churn at about half the rate of complete ones, and users with unrecorded plan details churn about 45% less. Both are kept as flags instead of being dropped or imputed.
-3. **"Impossible" values were mostly misread semantics** (`transactions`). 96.8% of rows with an expiry before the transaction date are cancellations, and almost all "payments above list price" are a missing list price (only 154 real cases). This changes how features are built: a user's last expiry is the expiry of their latest transaction, not the maximum date.
+1. **11% of training users are not about to expire** (`train`). The published recipe selects users whose last expiry falls in the label month. It matches 97.6% of the March (test) cohort but only 88.8% of the February (training) cohort. Of the 111,454 other training users, 81% had already extended their membership before the cutoff and 17% had already expired. The model covers only users whose membership is about to end (D-006).
+2. **The two churn labels are not fully consistent** (`train`, `train_v2`). Users who renewed early, before their expiry date, are labelled churn in 88.1% of cases in training but 15.4% in test. They make up about 18% of the training churners. The official label is kept, and a rebuilt training label is used as a sensitivity check (D-007).
+3. **Missing values are informative, not random** (`members`, `transactions`). Empty profiles churn at about half the rate of complete ones, and users with unrecorded plan details churn about 45% less. Both are kept as flags instead of being dropped or imputed.
+4. **"Impossible" values were mostly misread semantics** (`transactions`). 96.8% of rows with an expiry before the transaction date are cancellations, and almost all "payments above list price" are a missing list price (only 154 real cases). This changes how features are built: a user's last expiry is the expiry of their latest transaction, not the maximum date.
 
-**Recommendation:** Proceed after remediation. The cleaning rules are defined (Section 14) and are implemented in the `stg` layer; the training-label question (DQ-017) is resolved before modelling.
+**Recommendation:** Proceed after remediation. The cleaning rules are defined (Section 14) and are implemented in the `stg` layer before modelling.
 
 ---
 
@@ -92,7 +93,7 @@ Three principles guided the checks:
 | `transactions` | `membership_expire_date` | integer (`YYYYMMDD`) | Date | Warning | 1,778 placeholder dates before 2000 (DQ-009) |
 | `user_logs` | `date` | integer (`YYYYMMDD`) | Date | Pass | No missing or invalid values |
 | `user_logs` | `total_secs` | double precision | Seconds, 0–86,400 | Warning | Negative and above-24-hour values (DQ-011, DQ-012) |
-| `train`, `train_v2` | `is_churn` | smallint | Binary 0/1 | Warning | Base rates 6.39% and 8.99%; an explicit 0/1 value check is still to be run |
+| `train`, `train_v2` | `is_churn` | smallint | Binary 0/1 | Pass | Only 0 and 1, no NULLs; churn rates 6.39% and 8.99% |
 
 ### 4.2 Schema checks
 
@@ -101,7 +102,7 @@ Three principles guided the checks:
 - [x] Identifier columns are text, not numeric. Code columns (`city`, `registered_via`, `payment_method_id`) are numeric but are used as categories only.
 - [x] Date fields share one format (`YYYYMMDD` integers) and are converted to `DATE` in `stg`.
 - [x] Numeric ranges checked (Section 7).
-- [ ] Target column is binary: stored as smallint with plausible base rates; explicit check of the distinct values pending.
+- [x] Target column is binary: only 0 and 1 (929,460 / 63,471 in training, 883,630 / 87,330 in test).
 
 ---
 
@@ -153,7 +154,7 @@ Missing values in this data are **not missing at random**:
 
 ### 6.2 Duplicate analysis
 
-- **Exact duplicate rows:** 3,339 extra copies in 3,222 sets in `transactions` (0.015%), affecting 2,792 training and 2,630 test users. Without a transaction ID, copies cannot be told apart from two identical real payments; the effect is at most one extra transaction for 0.3% of users. Treatment: keep one row per set.
+- **Exact duplicate rows:** 3,339 extra copies in 3,222 sets in `transactions` (0.015%), affecting 2,792 training and 2,630 test users. Without a transaction ID, copies cannot be told apart from two identical real payments; the effect is at most one extra transaction for 0.3% of users. Treatment: keep one row per set. `transactions_v2` has no exact duplicates.
 - **Repeated business keys:** the 256,003 same-day groups are mostly a payment plus a cancellation (69%) or several payments (31%). They are real events, not duplicates.
 - **Legitimate repetition:** several transactions per user and one log row per user and day are the expected grain.
 
@@ -165,7 +166,7 @@ Missing values in this data are **not missing at random**:
 
 | Field | Rule | Invalid Count | Severity | Action |
 |---|---|---:|---|---|
-| `is_churn` | 0 or 1 | Not yet counted | Critical | Run the distinct-value check |
+| `is_churn` | 0 or 1 | 0 | Critical | None needed |
 | date fields | Valid `YYYYMMDD` date, not missing | 0 (notebook 01) | High | None |
 | `members.bd` | Age 10–80 (range set on training data) | 866 training users (0.09%) | Low | → NULL |
 | `members` category codes | Known codes only | 0 among labelled users | Medium | None |
@@ -267,9 +268,9 @@ The modelling table (`mart`) has one row per **user and cohort**: 881,701 users 
 
 | Check | Status | Evidence / Notes |
 |---|---|---|
-| Target is binary and valid | In progress | Stored as smallint, base rates plausible; distinct-value check pending |
+| Target is binary and valid | Pass | Only 0 and 1 in both label tables |
 | Target distribution measured | Pass | 6.39% (training) and 8.99% (test): strong imbalance, rising base rate (calibration checked on the test month) |
-| Target reproducible from the source | Warning | Test cohort 97.6%, training cohort 88.8% (DQ-017) |
+| Target reproducible from the source | Warning | Selection of users: test cohort 97.6%, training cohort 88.8%; only matching users are modelled (D-006). Churn label: agrees with the published rule for 98.3% (training) and 95.2% (test) of eligible users, with a known gap for early renewals (DQ-019, D-007) |
 | Feature availability at prediction time verified | Pass | All features use data up to the cohort's cutoff |
 | Missing-value strategy defined | Pass | NULL plus flag, never silent defaults (D-003, D-004) |
 | Categorical encoding strategy defined | Pass | Anonymised codes used as categories; rare categories grouped into "other" with a threshold from training data |
@@ -293,9 +294,9 @@ Thresholds learned from data (age range, rare-category cutoff, outlier caps) are
 | Validity, expiry dates | Rows with expiry on or after 2000 / rows, `transactions` | 99.99% |
 | Profile coverage | Labelled users with a `members` row / labelled users, training | 88.3% |
 | Payment-history coverage | Labelled users with a payment before the cutoff / labelled users, training | 99.8% |
-| Label reproducibility | Labelled users rebuilt from the published recipe / labelled users, test / training | 97.6% / 88.8% |
+| Cohort reproducibility | Labelled users selected by the published recipe / labelled users, test / training | 97.6% / 88.8% |
 
-A single overall score would hide the most important result: the rare invalid values barely matter, while the hidden missingness and the label reproducibility gap matter a lot.
+A single overall score would hide the most important result: the rare invalid values barely matter, while the hidden missingness and the mixed training cohort matter a lot.
 
 ---
 
@@ -303,7 +304,7 @@ A single overall score would hide the most important result: the rare invalid va
 
 | ID | Finding | Dataset / Column | Severity | Impact | Fix | Where | Status |
 |---|---|---|---|---|---|---|---|
-| DQ-001 | Empty profile: `bd = 0`, no gender, `city = 1` together | `members` | High | 48% of labelled users; churn 4.66% vs 8.74% | `bd` → NULL, gender "unknown", flag `empty_profile` | `stg` | Decided |
+| DQ-001 | Empty profile: `bd = 0` and no gender (92.5% also have `city = 1`) | `members` | High | 48% of labelled users; churn 4.66% vs 8.74% | `bd` → NULL, gender "unknown", flag `empty_profile` | `stg` | Decided |
 | DQ-002 | Age outside 10–80 | `members.bd` | Low | 866 training users (0.09%) | → NULL | `stg` | Decided |
 | DQ-003 | No member profile | `members` | Medium | 11.7% / 11.3% of labelled users | Missing features, flag `has_profile` (D-003) | features | Decided |
 | DQ-004 | Registration after the cutoff | `members.registration_init_time` | Low | 975 / 1,057 users | Tenure missing, flag `reg_after_cutoff` (D-003) | features | Decided |
@@ -319,8 +320,9 @@ A single overall score would hide the most important result: the rare invalid va
 | DQ-014 | Expiry before transaction date = cancellations | `transactions` | High | 151,882 rows; wrong last-expiry features if misread | Last expiry = expiry of latest transaction | features | Decided |
 | DQ-015 | Non-cancellations with expiry on or before the transaction date | `transactions` | Low | 20,986 rows (0.1%) | Keep; stated as unexplained | — | Decided |
 | DQ-016 | Several transactions on the same day | `transactions` | High | 256,003 user-days; order changes the last expiry in 94.5% | Organisers' ordering rule (D-005) | features | Decided |
-| DQ-017 | Training labels not reproducible from the published recipe | `train` | Critical | 111,454 users (11.2%); churn 11.48% vs 5.75%; possible label-definition skew between training and test | Rebuild labels and decide (D-006) | labels | Open |
-| DQ-018 | Test cohort: unexplained labelled users and rebuilt users without a label | `train_v2` | Medium | 23,777 users (2.4%), churn 45.72%; 32,736 rebuilt users not labelled | Rebuild labels and decide | labels | Open |
+| DQ-017 | Training users who do not fit the published selection rule | `train` | Critical | 111,454 users (11.2%): 90,602 extended before the cutoff, 18,737 already expired, 2,097 without payments, 18 other | Model only users whose last expiry falls in the label month, flag `is_eligible` (D-006) | `mart` | Decided |
+| DQ-018 | Test users who do not fit the rule, and users who fit it but have no label | `train_v2` | Medium | 23,777 users (2.4%), churn 45.72%; 32,736 users without a label | Same rule (D-006); results on all labelled test users as a sensitivity check; unlabelled users stated as a limitation | `mart` | Decided |
+| DQ-019 | Churn label differs from the published rule; early renewals are labelled differently in the two cohorts | `train`, `train_v2` (`is_churn`) | Critical | 14,460 of 50,676 training churners (28.5%) and 36,077 of 76,458 test churners (47.2%) had paid in time; churn of early payers 88.1% vs 15.4% | Keep the official label; rebuilt training label as a sensitivity check; unexplained part stated as a limitation (D-007) | labels | Accepted |
 
 ### Severity definitions
 
@@ -335,7 +337,7 @@ A single overall score would hide the most important result: the rare invalid va
 
 The data may proceed to feature engineering when:
 
-- [ ] Critical issues are resolved or explicitly accepted. *DQ-017 open.*
+- [x] Critical issues are resolved or explicitly accepted. *DQ-017 decided (D-006), DQ-019 accepted with a sensitivity check (D-007).*
 - [x] Target definition and prediction horizon are documented.
 - [x] Dataset grain and candidate keys are verified.
 - [x] Join cardinality is defined (aggregation before joining).
@@ -345,7 +347,7 @@ The data may proceed to feature engineering when:
 - [x] Raw data remains unchanged (`raw` schema is never modified).
 - [ ] Cleaned and derived datasets can be regenerated. *`stg` SQL to be written.*
 
-**Decision:** Approved with conditions: resolve DQ-017 and implement the `stg` cleaning rules before modelling.
+**Decision:** Approved with conditions: implement the `stg` cleaning rules before modelling.
 
 ---
 
@@ -373,7 +375,7 @@ To reproduce: download the data (`scripts/download_data.sh`), load it (`sql/01_c
 |---|---|
 | `eda/01_data_overview.ipynb` | Tables, grain, coverage, label sets |
 | `eda/02_data_quality.ipynb` | Checks 1–7 with findings and the issue log |
-| `docs/decision_log.md` | D-001 to D-005: windows, `transactions_v2`, late registrations, missing plan details, same-day order |
+| `docs/decision_log.md` | D-001 to D-007: windows, `transactions_v2`, late registrations, missing plan details, same-day order, eligible users, churn label |
 | `docs/data_dictionary.md` | Column definitions and value ranges |
 | `docs/ml_workflow.md` | Data quality checklist (Step 2) |
 
@@ -383,8 +385,8 @@ To reproduce: download the data (`scripts/download_data.sh`), load it (`sql/01_c
 
 The KKBox data is reliable enough for feature engineering once the cleaning rules in Section 14 are applied. Structure, keys and time coverage are sound, and invalid values are rare. The work changed how features will be built: placeholders become flagged missing values, a user's last expiry follows their latest transaction in the organisers' order, and data that touches the outcome month stays out of the features.
 
-The main unresolved limitation is the training label. The published recipe reproduces the test labels almost completely but leaves 11% of training labels unexplained, and those users churn twice as often. If the two cohorts were labelled with different rules, the out-of-time test would partly measure that difference rather than model quality. This is resolved before modelling.
+The most important finding concerns the training cohort: 11% of its users were not about to expire at the cutoff, mostly because they had already extended their membership. The model therefore covers only users whose last known expiry falls in the label month, in both cohorts (D-006). The churn label itself is usable but not fully consistent: the training label mostly treats early renewals as churn, the test label mostly does not, and some labelled churners who paid in time cannot be explained. The out-of-time test therefore partly measures this difference as well as model quality. A second model trained on a rebuilt training label shows how much it matters (D-007).
 
 **Final assessment:** Approved with conditions.
 
-**Next step:** Rebuild the churn labels from the raw data (Check 7 step 2) and decide how to handle the training labels (D-006); then implement the cleaning rules in the `stg` SQL layer.
+**Next step:** Implement the cleaning rules in the `stg` SQL layer.

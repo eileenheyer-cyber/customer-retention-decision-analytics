@@ -192,3 +192,85 @@ Rule 2 has no business meaning, but it decides most payment-plus-cancellation da
 **Limitations.** The plan-signature rule cannot be explained in business terms; it is documented as a technical convention inherited from the label code. Its exact equivalence depends on how the organisers' input file stored the values (as text, read from CSV); the label alignment check measures whether the reproduction matches.
 
 **Consequences.** The `stg` or feature SQL implements the order once (a reusable SQL template, since several features need it). The label alignment check (Check 7) tests the rule by rebuilding the labels from the raw data. Evidence: `eda/02_data_quality.ipynb`, Check 6.
+
+---
+
+## D-006: Which labelled users the model is for
+
+**Date:** 2026-12-12 · **Status:** Accepted
+
+**Context.** The model should answer: *whose membership is about to end, and should they get an offer?* The published label code selects users whose last expiry, as known before the label month, falls in the label month. Rebuilding that selection from the full payment history before the cutoff matches 97.55% of test users but only 88.78% of training users. The 111,454 training users who do not match (11.2%) fall into different groups:
+
+| Training users, by payments up to 2017-01-31 | Users | Share | Churn |
+|---|---:|---:|---:|
+| 1. Last expiry in February 2017 (match) | 881,477 | 88.78% | 5.75% |
+| 2. Had a February expiry, extended beyond February by a later transaction | 88,648 | 8.93% | 3.27% |
+| 3. Had a February expiry, extended beyond February on the same day | 1,954 | 0.20% | 67.86% |
+| 4. Last expiry after February, never a February expiry | 18 | 0.00% | 27.78% |
+| 5. Last expiry before February | 18,737 | 1.89% | 42.17% |
+| 6. No payment before the cutoff | 2,097 | 0.21% | 31.62% |
+
+In the test cohort, 23,777 labelled users (2.4%) do not match; they churn at 45.72%, against 8.07% for those who do.
+
+**Options considered.**
+
+- *A: keep all labelled users.* Uses all data, but group 2 has already renewed at the cutoff, so the outcome is visible in the features and there is nothing to predict. It also mixes populations: such cases are about 9% of training and at most 2.4% of test.
+- *B: only users whose last expiry before the cutoff falls in the label month.* One clear population that matches the business question, at the cost of fewer users.
+- *C: keep all users and add a flag for the group.* The model could separate the groups, but performance would still be reported partly on users for whom no retention decision is needed.
+
+**Decision.** Option B. A user is eligible (`is_eligible = 1`) when the expiry of their last transaction up to the cutoff, in the D-005 order, falls in the label month. The same rule applies to both cohorts. Other users stay in the data with `is_eligible = 0`, and are used for neither training nor the main evaluation.
+
+**Why.** The rule defines who the model is for; it does not remove rows for being messy. It uses only information known at the cutoff, never the label, so a company could apply it every month. Users who extended early need no offer now and become eligible in the month of their new expiry. Users whose membership has already ended are a win-back problem, which needs its own offer and model.
+
+**Limitations.**
+
+- Training loses 11.2% of its users and about 20% of its churners; the test set loses 2.4% of its users and about 12% of its churners. Results describe eligible users only.
+- Why `train` contains the extra users is not documented. *Hypothesis:* it was built with a different rule, one that does not require the February expiry to be the user's last.
+- The same rule also selects 32,736 users in the March cohort who have no label. They cannot be evaluated, so test results assume that they behave like the labelled ones.
+
+**Consequences.** `mart.customer_features` gets the column `is_eligible`. As a sensitivity check, the final model is also scored on all labelled test users. This narrows the cohorts in D-001; the windows and cutoffs do not change. Whether `is_churn` follows the same definition in both cohorts is covered in D-007. Evidence: `eda/02_data_quality.ipynb`, Check 7.
+
+---
+
+## D-007: Which churn label the model uses
+
+**Date:** 2026-12-12 · **Status:** Accepted
+
+**Context.** `is_churn` was rebuilt for all eligible users (D-006) with the organisers' published rule: the first payment after the cutoff must come less than 30 days after the expiry, and cancellations before that payment can move the expiry earlier. The result agrees with the official label for 98.3% of training users and 95.2% of test users. Among the churners the agreement is much lower:
+
+| Cohort | Labelled churn | Of these, paid less than 30 days after expiry |
+|---|---:|---:|
+| Training | 50,676 | 14,460 (28.5%) |
+| Test | 76,458 | 36,077 (47.2%) |
+
+Payment timing explains part of the gap, and shows that the two cohorts are labelled differently:
+
+| Payment after the cutoff | Training: users | Training: churn | Test: users | Test: churn |
+|---|---:|---:|---:|---:|
+| After the expiry, within 30 days | 713,741 | 0.29% | 10,892 | 5.33% |
+| On the expiry day, not after | 121,224 | 2.91% | 17,325 | 3.06% |
+| Only before the expiry | 10,136 | **88.10%** | 1,964 | **15.38%** |
+| No payment in time | 36,376 | 99.46% | 1,549 | 95.35% |
+
+(Test: expiries on 1–2 March only, because for later ones the 30 days run past the end of the data on 2017-03-31.)
+
+Early renewals are mostly labelled churn in training but mostly not in test. These users (about 8,900) are 1% of the eligible training users, but about 18% of the training churners.
+
+**Options considered.**
+
+- *A: the official label only.* The published benchmark, but the known difference between the cohorts stays unmeasured.
+- *B: the rebuilt label for both cohorts.* Consistent, but not possible for test: payments in April 2017 are not in the data, so late renewals would look like churn.
+- *C: remove the users whose labels disagree.* Uses information from after the cutoff to choose the users, which biases the sample and cannot be repeated at prediction time.
+- *D: the official label for the main model, the rebuilt training label as a sensitivity check.*
+
+**Decision.** Option D. The main model is trained and tested on the official `is_churn`. A second model is trained on the rebuilt training label. Both are evaluated on the official test label. The official version stays the main result, whichever scores better.
+
+**Why.** It keeps results comparable with the published benchmark and shows how much the labelling difference matters. Fixing the choice in advance keeps the test set untouched: picking the better version by its test score would be model selection on the test set.
+
+**Limitations.**
+
+- Some labelled churners had already renewed. The model may learn to flag early payers as high risk, and the benefit of a retention offer may be overstated.
+- Why other users who paid in time are labelled churn, especially in test, is not explained. Cancellations are much more common among them (39.6% vs 4.4% in training, 17.6% vs 1.2% in test), but most never cancelled. The organisers' exact process is not documented, so this is not investigated further.
+- The payment timing in test is measured on two expiry days only and may not represent the whole month.
+
+**Consequences.** `mart.customer_features` keeps the official label and adds `is_churn_rebuilt` for the training cohort. It is a label, never a feature. Evidence: `eda/02_data_quality.ipynb`, Check 7, step 2.

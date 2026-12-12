@@ -4,21 +4,30 @@
 
 ---
 
-## Observation Window, Prediction Window, and Outcome Window
+## Observation Window, Prediction Point, and Outcome Window
 
-To avoid ambiguity and data leakage, the project will define three distinct time windows before any feature engineering or modeling begins:
+To avoid ambiguity and data leakage, the project separates what is known from what is predicted:
 
 - **Observation window:** The historical period from which customer features are calculated (e.g., past purchase behavior, engagement, tenure).
-- **Prediction window:** The point in time at which a prediction or targeting decision is made ("as of" date).
+- **Prediction point (cutoff):** The date on which a prediction or targeting decision is made ("as of" date).
 - **Outcome window:** The forward-looking period over which the churn outcome (and, in the experiment, the treatment effect) is measured.
 
-All three windows will be explicitly documented once defined, and features will only ever be built from data available strictly before the prediction point.
+| | Observation window | Prediction point (cutoff) | Outcome window |
+|---|---|---|---|
+| Training | 2015-01-01 to 2017-01-31 | 2017-01-31 | Expiries in February 2017, plus 30 days to renew |
+| Test | 2015-01-01 to 2017-02-28 | 2017-02-28 | Expiries in March 2017, plus 30 days to renew |
+
+Features use only data up to and including the cutoff (D-001 in the [decision log](decision_log.md)).
 
 ---
 
 ## Churn Definition
 
-Churn follows the KKBox competition definition (`data/raw/WSDMChurnLabeller.scala`): a subscriber whose membership expires in the label month churns if they make no new subscription transaction within 30 days of the expiry date. The definition and its implications for the outcome window will be examined and documented in the EDA phase.
+Churn follows the KKBox competition definition (`data/raw/WSDMChurnLabeller.scala`): a subscriber whose membership expires in the label month churns if they make no new payment within 30 days of the expiry date. A payment up to day 29 counts as a renewal; from day 30 the user has churned.
+
+**Who is included.** Only users whose last known expiry at the feature cutoff falls in the label month: the customers whose membership is about to end (D-006). Users who have already extended, or whose membership has already ended, are not scored.
+
+**Which label is used.** The main model uses the official `is_churn` label. It agrees with the published rule for 98.3% of eligible training users and 95.2% of eligible test users, but many labelled churners had in fact paid in time, and the training label treats early renewals mostly as churn. As a sensitivity check, the model is also trained on a training label rebuilt with the published rule (D-007).
 
 ---
 
@@ -38,7 +47,6 @@ Planned customer-level features include (subject to what the KKBox data supports
 - Tenure and account age.
 - Recency, frequency, and monetary (RFM)-style purchase or usage behavior.
 - Engagement trends (e.g., change in activity over recent periods).
-- Support/complaint history.
 - Product or plan attributes.
 
 Feature engineering will be performed strictly from the observation window, as described above.
@@ -47,7 +55,9 @@ Feature engineering will be performed strictly from the observation window, as d
 
 ## Train / Validation / Test Strategy
 
-A standard three-way split (train / validation / test) is planned for the churn prediction model, with the test set held out until final evaluation. Where relevant, splits will be stratified by churn outcome to preserve class balance across sets. Cross-validation will be used during model selection on the training data.
+The split follows time, as in real use: the model learns from the February 2017 cohort and is tested on the March 2017 cohort (D-001). Model selection uses stratified cross-validation within the training cohort; there is no separate validation set. The test cohort stays untouched until the final model is chosen.
+
+Most test users also appear in the training cohort (91%), with a different month and label, so results are also reported separately for users new to the test month.
 
 ---
 

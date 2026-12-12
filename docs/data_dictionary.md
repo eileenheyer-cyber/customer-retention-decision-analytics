@@ -16,7 +16,7 @@ For how the data is downloaded and loaded, see [data/README.md](../data/README.m
 | `raw.transactions` | `transactions.csv` | One row per transaction | 21,547,746 | 2015-01-01 to 2017-02-28 |
 | `raw.transactions_v2` | `transactions_v2.csv` | One row per transaction | 1,431,009 | 2015-01-01 to 2017-03-31 (75% in March 2017) |
 | `raw.user_logs` | `user_logs.csv` | One row per user per day | 392,106,543 | 2015-01-01 to 2017-02-28 |
-| `raw.user_logs_v2` | `user_logs_v2.csv` | One row per user per day | 18,396,507 | 2017-03-01 to 2017-03-31 |
+| `raw.user_logs_v2` | `user_logs_v2.csv` | One row per user per day | 18,396,362 | 2017-03-01 to 2017-03-31 |
 
 ### How the tables relate
 
@@ -75,7 +75,17 @@ Churn labels: the target variable. Source: `train.csv` and `train_v2.csv`.
 
 1. Take each user's transactions in the month before the label month and find their last membership expiry date. A cancellation moves the expiry date earlier.
 2. Keep users whose membership expires in the label month (`train`: February 2017; `train_v2`: March 2017).
-3. A user is labelled **churned** if they make **no new subscription transaction within 30 days** after that expiry date, and **not churned** if they do.
+3. Find the user's first payment after the cutoff (the end of the month before the label month). Cancellations before that payment can move the expiry date earlier.
+4. A user is labelled **churned** if that payment comes **30 days or more** after the expiry date, or if there is none. Day 29 is therefore the last day that counts as a renewal.
+
+| First payment after the cutoff | Business meaning | Label by the published rule |
+|---|---|---|
+| Before the expiry date | Early renewal, membership continues without a break | `0` |
+| On the expiry date | Renewal just in time | `0` |
+| 1 to 29 days after | Membership lapsed, then the customer came back | `0` |
+| 30 days or more after, or never | Customer lost | `1` |
+
+**The official labels do not always follow this rule.** In `train`, users who paid only before their expiry date are mostly labelled `1` (88.1%); in `train_v2` mostly `0` (15.4% churn, measured on expiries of 1–2 March). `train` also contains users whose last expiry before the cutoff is not in February (11.2%). See D-006 and D-007 in the [decision log](decision_log.md).
 
 ---
 
