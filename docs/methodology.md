@@ -45,7 +45,10 @@ Churn follows the KKBox competition definition (`data/raw/WSDMChurnLabeller.scal
 Planned customer-level features include (subject to what the KKBox data supports):
 
 - Tenure and account age.
-- Recency, frequency, and monetary (RFM)-style purchase or usage behavior.
+- Recency, frequency and monetary (RFM) behavior, adapted to a subscription. Payment dates mostly follow the billing cycle, so recency and frequency are measured on listening instead:
+  - *Recency:* days since the last listening day.
+  - *Frequency:* active listening days in the last 30 days before the cutoff.
+  - *Monetary:* average amount paid per 30 days.
 - Engagement trends (e.g., change in activity over recent periods).
 - Product or plan attributes.
 
