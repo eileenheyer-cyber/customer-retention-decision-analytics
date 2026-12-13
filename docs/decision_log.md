@@ -193,6 +193,8 @@ Rule 2 has no business meaning, but it decides most payment-plus-cancellation da
 
 **Consequences.** The `stg` or feature SQL implements the order once (a reusable SQL template, since several features need it). The label alignment check (Check 7) tests the rule by rebuilding the labels from the raw data. Evidence: `eda/02_data_quality.ipynb`, Check 6.
 
+**Implementation (2026-12-13).** The order is implemented once, in `stg.transactions`, as the column `txn_seq` (1 = a user's oldest row). It is calculated from the raw values, because the cleaning in D-004 sets some plan details and expiry dates to missing, and the order needs the original values: 5,806 of the 256,003 same-day groups contain a row with missing plan details. The last transaction before a cutoff is the row with the highest `txn_seq` among rows dated up to the cutoff. In a test against the rule used in Check 7, the last transaction was the same for every user at both cutoffs (2,330,992 and 2,363,626 users).
+
 ---
 
 ## D-006: Which labelled users the model is for
