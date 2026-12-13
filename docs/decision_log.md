@@ -276,3 +276,34 @@ Early renewals are mostly labelled churn in training but mostly not in test. The
 - The payment timing in test is measured on two expiry days only and may not represent the whole month.
 
 **Consequences.** `mart.customer_features` keeps the official label and adds `is_churn_rebuilt` for the training cohort. It is a label, never a feature. Evidence: `eda/02_data_quality.ipynb`, Check 7, step 2.
+
+---
+
+## D-008: Summarising `user_logs` instead of copying it
+
+**Date:** 2026-12-13 · **Status:** Proposed
+
+**Context.** `raw.user_logs` has 392,106,543 rows (43 GB) and no index, so every query reads the whole table. Features need two kinds of information: long-term trends over the full history, and exact windows such as the last 7, 30 or 90 days before a cutoff.
+
+**Options considered.**
+
+- *A: a cleaned copy of all rows.* Keeps every detail, but needs a second table of similar size, and every feature query stays slow.
+- *B: one row per user and month.* Small and fast, but a window such as "last 7 days" cannot be calculated from it.
+- *C: monthly rows for the full history, plus daily rows for the last months before the cutoffs.*
+
+**Decision.** Option C, for labelled users only (users in `train` or `train_v2`):
+
+- `stg.user_logs_monthly`: one row per user and month, January 2015 to February 2017.
+- `stg.user_logs_daily`: one row per user and day, 2016-11-01 to 2017-02-28. This covers at least 90 days before both cutoffs.
+
+Impossible listening times are set to missing in both tables; the day still counts as a listening day (DQ-011, DQ-012).
+
+**Why.** Each feature can be built from a much smaller table. Both cutoffs fall on the last day of a month, so a monthly row never mixes days before and after a cutoff.
+
+**Limitations.**
+
+- Users without a label are left out. The 32,736 unlabelled March users from D-006 therefore cannot be scored without rebuilding the tables.
+- Extreme daily play counts (DQ-013) can be capped exactly only in the daily table. In the monthly table, `max_daily_plays` shows which months contain such a day.
+- Exact windows longer than about 90 days are not possible; longer periods use whole months.
+
+**Consequences.** The daily table contains February 2017, which is after the training cutoff. Every feature query must filter `log_date <= feature_cutoff`.
