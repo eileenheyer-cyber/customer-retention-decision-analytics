@@ -106,6 +106,7 @@ customer-retention-decision-analytics/
 │   ├── experiment_design.md      # Proposed A/B test design
 │   ├── methodology.md            # Planned analytical and statistical methods
 │   ├── data_dictionary.md        # Table and field definitions
+│   ├── data_quality_profiling.md # Data quality report: issues, sizes and treatments
 │   ├── simulation_assumptions.md # Assumptions for the simulated retention offer
 │   ├── decision_log.md           # Key analytical decisions and their trade-offs
 │   └── roadmap.md                # Phased task checklist and progress tracking
@@ -164,11 +165,24 @@ The churn prediction results reflect real subscriber behaviour. **Results from t
 
 ---
 
+## Results So Far
+
+**Data quality:** 7 checks on 21.5 million transactions, 6.8 million member profiles and a sample of 6 million daily listening logs found 19 issues, each with a documented treatment.
+
+- **Most odd values were not errors.** 97% of the records where a membership ends before the transaction date are cancellations.
+- **11% of the training customers were not up for renewal.** Most had already renewed before the prediction date, so the model leaves them out.
+- **The churn label is not fully consistent.** Early renewals are labelled differently in the training and test data; a sensitivity check will measure the effect.
+
+Read more: [data quality report](docs/data_quality_profiling.md) · [notebook with all checks](eda/02_data_quality.ipynb) · [decision log](docs/decision_log.md)
+
+---
+
 ## Progress Checklist
 
 - [x] Define business problem and project scope
 - [x] Set up repository structure and documentation
 - [x] Source dataset (KKBox) and load it into PostgreSQL
+- [x] Data overview and data quality checks
 - [ ] Simulate the retention experiment
 - [ ] Data preparation and feature engineering
 - [ ] Exploratory data analysis and churn definition
