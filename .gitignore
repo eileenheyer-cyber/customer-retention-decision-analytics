@@ -71,6 +71,9 @@ models/*.onnx
 *.pbix.bak
 *.pbix.lock
 
+# --- Editor settings ---
+.vscode/
+
 # --- Operating system files ---
 .DS_Store
 Thumbs.db

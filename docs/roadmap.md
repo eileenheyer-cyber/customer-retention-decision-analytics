@@ -59,14 +59,14 @@ If a checkpoint slips, cut nice-to-haves first and move the dates; the must-have
 
 - [x] Load raw KKBox data into PostgreSQL
 - [ ] Write SQL extraction/transformation scripts
-- [ ] Define observation, prediction, and outcome windows
-- [ ] Clean and validate data quality
+- [x] Define observation, prediction, and outcome windows (D-001)
+- [x] Clean and validate data quality (`stg` layer)
 - [ ] Document data dictionary
 
 ## Phase 4: EDA and Churn Definition
 
 - [ ] Explore customer distributions and segment characteristics
-- [ ] Finalize the operational churn definition
+- [x] Finalize the operational churn definition (D-006, D-007)
 - [ ] Analyze class balance and baseline churn rate
 - [ ] Document key EDA findings
 

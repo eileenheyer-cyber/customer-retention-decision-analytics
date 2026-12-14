@@ -281,7 +281,7 @@ Early renewals are mostly labelled churn in training but mostly not in test. The
 
 ## D-008: Summarising `user_logs` instead of copying it
 
-**Date:** 2026-12-13 · **Status:** Proposed
+**Date:** 2026-12-13 · **Status:** Accepted (2026-12-14)
 
 **Context.** `raw.user_logs` has 392,106,543 rows (43 GB) and no index, so every query reads the whole table. Features need two kinds of information: long-term trends over the full history, and exact windows such as the last 7, 30 or 90 days before a cutoff.
 

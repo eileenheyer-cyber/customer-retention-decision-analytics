@@ -12,7 +12,7 @@ This project was inspired by concepts presented in *Data Science for Business* b
 
 ## Project Status
 
-**In Progress.** The KKBox dataset has been downloaded and loaded into PostgreSQL (see [data/README.md](data/README.md)). No data analysis, modeling, or dashboard code has been implemented yet. See [docs/roadmap.md](docs/roadmap.md) for the current phase and progress checklist.
+**In Progress.** The KKBox data is loaded into PostgreSQL (see [data/README.md](data/README.md)), checked for quality (19 issues found, each with a documented treatment) and cleaned. Next: customer features and exploratory analysis. Modeling, the simulated experiment and the dashboard have not started. See [docs/roadmap.md](docs/roadmap.md) for progress.
 
 ---
 
@@ -20,7 +20,7 @@ This project was inspired by concepts presented in *Data Science for Business* b
 
 This project uses the **KKBox Churn Prediction Challenge** dataset (WSDM Cup 2018): real, anonymised data from KKBox, a music streaming subscription service in Taiwan. It covers about one million labelled subscribers, with member profiles, more than 21 million payment and renewal transactions, and 392 million daily listening logs from 2015 to 2017.
 
-Like every subscription business, KKBox loses part of its subscriber base each month: 6–9% of users whose subscription expired in early 2017 did not renew within 30 days. A common first response is to build a churn prediction model and offer a retention incentive (discount, loyalty credit, or service upgrade) to every customer flagged as high-risk.
+Like every subscription business, KKBox loses part of its subscriber base each month: 6.4% of the subscribers in the February 2017 group and 9.0% in the March 2017 group were labelled as churned, meaning they did not renew within 30 days of their membership ending. The label is not perfect (see [Results So Far](#results-so-far)). A common first response is to build a churn prediction model and offer a retention incentive (discount, loyalty credit, or service upgrade) to every customer flagged as high-risk.
 
 This project argues — and aims to demonstrate — that this common approach is incomplete. Knowing *who is likely to churn* is not the same as knowing *who will respond profitably to an intervention*. This project builds the analytical workflow needed to close that gap.
 
@@ -105,6 +105,7 @@ customer-retention-decision-analytics/
 │   ├── business_problem.md       # Business framing: targeting segments and decision logic
 │   ├── experiment_design.md      # Proposed A/B test design
 │   ├── methodology.md            # Planned analytical and statistical methods
+│   ├── ml_workflow.md            # Reusable step-by-step machine learning workflow
 │   ├── data_dictionary.md        # Table and field definitions
 │   ├── data_quality_profiling.md # Data quality report: issues, sizes and treatments
 │   ├── simulation_assumptions.md # Assumptions for the simulated retention offer
@@ -116,6 +117,7 @@ customer-retention-decision-analytics/
 │   └── synthetic/                # Simulated experiment data
 ├── scripts/                      # Data download script
 ├── sql/                          # SQL scripts for loading, cleaning and feature building
+├── src/                          # Shared Python helpers (database connection)
 ├── eda/                          # Exploratory data analysis notebooks
 ├── notebooks/                    # Analysis notebooks (churn, experiment, uplift, profit)
 ├── models/                       # Trained model artifacts and evaluation outputs
@@ -124,7 +126,7 @@ customer-retention-decision-analytics/
 └── .gitignore
 ```
 
-Each folder contains its own `README.md` describing its intended contents and conventions.
+Most folders contain a `README.md` describing their contents and conventions.
 
 ---
 
@@ -184,7 +186,8 @@ Read more: [data quality report](docs/data_quality_profiling.md) · [notebook wi
 - [x] Source dataset (KKBox) and load it into PostgreSQL
 - [x] Data overview and data quality checks
 - [ ] Simulate the retention experiment
-- [ ] Data preparation and feature engineering
+- [x] Clean the data (`stg` layer)
+- [ ] Build customer features (`mart` layer)
 - [ ] Exploratory data analysis and churn definition
 - [ ] Baseline churn prediction model
 - [ ] A/B test analysis
