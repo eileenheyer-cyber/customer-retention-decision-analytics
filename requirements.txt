@@ -1,0 +1,18 @@
+# Python packages for this project. Tested with Python 3.13.
+# Install into a virtual environment from the repository root:
+#   python3 -m venv .venv
+#   .venv/bin/pip install -r requirements.txt
+
+# Data and database
+pandas>=3.1
+sqlalchemy>=2.1
+psycopg2-binary>=2.9   # PostgreSQL driver used by src/db.py
+
+# Notebooks
+jupyter>=1.1
+ipykernel>=7.4
+
+# Data download (scripts/download_data.sh)
+kaggle>=2.2
+py7zr>=1.1
+six                    # needed by kaggle, which does not declare it
